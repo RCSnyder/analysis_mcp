@@ -2,12 +2,32 @@
 
 A FastMCP server for critical thinking and multi-perspective analysis of current affairs.
 
+**Uses the LLM-Orchestrator Pattern**: Tools return structured prompts for the calling LLM to execute, ensuring provider-agnostic operation and full transparency.
+
+## 🧠 How It Works
+
+1. **You ask the LLM** to analyze something
+2. **LLM calls MCP tool** to get a structured analysis plan
+3. **Tool returns** `{trace_id, outline, next_prompt}`
+4. **LLM executes** the `next_prompt` using its own model
+5. **Result** combines tool planning + LLM generation
+
+This pattern means:
+- ✅ Works with any LLM provider (Claude, GPT, local models)
+- ✅ No API keys needed in the MCP server
+- ✅ Full traceability via `trace_id`
+- ✅ Composable with other MCP tools
+
 ## Features
 
 **Cognitive Tools:**
-- `deconstruct_claim` - Break down claims into assumptions, evidence, and implications
-- `compare_positions` - Analyze topics across multiple ideological perspectives
-- `apply_lens` - Examine events through 9 analytical lenses (historical, economic, geopolitical, etc.)
+- `deconstruct_claim` - Plan a claim deconstruction (returns structured prompt)
+- `compare_positions` - Plan multi-perspective analysis (returns structured prompt)
+- `apply_lens` - Plan lens-based analysis through 9 analytical frameworks
+- `get_trace` - Retrieve previous analysis plans for iteration
+
+**9 Analytical Lenses:**
+historical, economic, geopolitical, psychological, technological, sociocultural, philosophical, systems, media
 
 ## Quick Start with Claude Desktop
 
@@ -84,17 +104,58 @@ For local development in Claude Desktop, update your config to point to the loca
 
 Once connected to Claude Desktop, you can use these tools:
 
+**Example 1: Deconstruct a claim**
 ```
 Analyze this claim: "AI will replace all human jobs within 10 years"
 ```
 
+The tool returns:
+```json
+{
+  "trace_id": "deconstruct-1730830000000-abc123",
+  "outline": {
+    "claim": "AI will replace all human jobs within 10 years",
+    "analysis_sections": ["assumptions", "evidence", "implications", "hidden_premises"]
+  },
+  "next_prompt": "TASK: Deconstruct the following claim...\n\nCONTENT:\nAI will replace all human jobs within 10 years\n\nINSTRUCTIONS:\n1. List all implicit and explicit ASSUMPTIONS..."
+}
+```
+
+Claude then executes the `next_prompt` and provides the full analysis.
+
+**Example 2: Compare perspectives**
 ```
 Compare progressive vs conservative perspectives on universal basic income
 ```
 
+**Example 3: Apply analytical lens**
 ```
 Apply an economic lens to analyze: "Federal Reserve raises interest rates"
 ```
+
+**Example 4: Recall previous analysis**
+```
+Retrieve trace deconstruct-1730830000000-abc123
+```
+
+## 🔄 LLM-Orchestrator Pattern Details
+
+Each tool is a **prompt compiler**, not a generator:
+
+```
+User → LLM: "Analyze X"
+LLM → MCP Tool: deconstruct_claim("X")
+Tool → LLM: {trace_id, outline, next_prompt}
+LLM → LLM: executes next_prompt
+LLM → User: final analysis
+```
+
+**Why this pattern?**
+- Server never calls external APIs (no cost, no keys)
+- Uses the calling LLM's provider & model
+- Deterministic planning + flexible generation
+- Easy to trace, log, and iterate
+- Composable with other tools
 
 ## Available Lenses
 
@@ -107,6 +168,18 @@ Apply an economic lens to analyze: "Federal Reserve raises interest rates"
 - **philosophical** - Apply ethical frameworks
 - **systems** - Map feedback loops and leverage points
 - **media** - Deconstruct framing and agenda-setting
+
+## Trace Storage
+
+Analysis plans are logged to `~/.analysis_mcp/traces/` as JSON files. Each trace contains:
+- `trace_id` - Unique identifier
+- `tool` - Which tool was called
+- `input` - Original parameters
+- `outline` - Structured analysis plan
+- `next_prompt` - The prompt for LLM execution
+- `timestamp` - When it was created
+
+Use `get_trace(trace_id)` to retrieve any previous analysis plan.
 
 ## Troubleshooting
 
