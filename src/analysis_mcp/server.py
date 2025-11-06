@@ -4,12 +4,18 @@ This server uses the LLM-Orchestrator Pattern:
 - Tools return structured prompts (not LLM outputs)
 - The calling LLM executes the prompts
 - Each tool call generates a trace_id for logging and recall
+- Supports prompt chaining for iterative complexity building
 """
 
 from fastmcp import FastMCP
 
 from analysis_mcp.utils import build_structured_prompt, generate_trace_id, log_trace
 from analysis_mcp.utils import get_trace as retrieve_trace
+from analysis_mcp.prompt_library import (
+    ANALYTICAL_OPERATIONS,
+    get_operation_prompt,
+    list_operations_by_category
+)
 
 # Create MCP server
 mcp = FastMCP("analysis-mcp")
@@ -311,6 +317,151 @@ def get_trace(trace_id: str) -> dict:
         The stored trace data including input, outline, and next_prompt
     """
     return _get_trace(trace_id)
+
+
+@mcp.tool()
+def apply_operation(content: str, operation: str, context: dict = None) -> dict:
+    """Apply a specific analytical operation to content (for prompt chaining).
+
+    Use this to iteratively build complexity by applying different operations
+    to your own outputs. Available operations:
+
+    Deconstructive: extract_assumptions, identify_contradictions, find_fallacies
+    Constructive: steelman_argument, find_analogies, extract_principles
+    Synthetic: synthesize_perspectives, elevate_abstraction, ground_in_specifics
+    Meta-analytical: identify_gaps, check_coherence, suggest_next_step
+    Transformative: convert_to_dialogue, extract_counterfactuals, map_dependencies
+
+    Args:
+        content: The text/analysis to operate on (can be previous LLM output)
+        operation: The operation to apply (see list above)
+        context: Optional dict with previous analysis context
+
+    Returns:
+        {trace_id, operation, next_prompt} for LLM execution
+    """
+    if operation not in ANALYTICAL_OPERATIONS:
+        available = list(ANALYTICAL_OPERATIONS.keys())
+        return {
+            "error": f"Unknown operation: {operation}",
+            "available_operations": available,
+            "categories": list_operations_by_category()
+        }
+
+    trace_id = generate_trace_id(f"op-{operation}")
+
+    op_def = ANALYTICAL_OPERATIONS[operation]
+    next_prompt = get_operation_prompt(operation, content, context)
+
+    outline = {
+        "operation": operation,
+        "description": op_def["description"],
+        "content_length": len(content),
+        "has_context": context is not None,
+        "expected_output": op_def["output_schema"]
+    }
+
+    log_trace(trace_id, {
+        "tool": "apply_operation",
+        "input": {"content": content[:200] + "...", "operation": operation, "context": context},
+        "outline": outline,
+        "next_prompt": next_prompt
+    })
+
+    return {
+        "trace_id": trace_id,
+        "operation": operation,
+        "outline": outline,
+        "next_prompt": next_prompt
+    }
+
+
+@mcp.tool()
+def chain_analysis(previous_output: str, next_operation: str) -> dict:
+    """Chain analyses by applying a new operation to previous LLM output.
+
+    This enables iterative complexity building:
+    1. Start with deconstruct_claim or compare_positions
+    2. Take that output and apply extract_assumptions
+    3. Take that output and apply identify_gaps
+    4. Continue building sophistication
+
+    Args:
+        previous_output: The LLM's output from a previous analysis
+        next_operation: Which operation to apply next
+
+    Returns:
+        {trace_id, chain_step, next_prompt} for LLM execution
+    """
+    trace_id = generate_trace_id(f"chain-{next_operation}")
+
+    if next_operation not in ANALYTICAL_OPERATIONS:
+        return {
+            "error": f"Unknown operation: {next_operation}",
+            "available_operations": list(ANALYTICAL_OPERATIONS.keys())
+        }
+
+    op_def = ANALYTICAL_OPERATIONS[next_operation]
+    
+    # Build context-aware prompt
+    next_prompt = f"""CONTINUING ANALYSIS CHAIN
+
+PREVIOUS ANALYSIS:
+{previous_output}
+
+---
+
+NEXT OPERATION: {op_def['description']}
+
+{op_def['template'].format(content="the above analysis")}
+
+Build upon the previous analysis while applying this new lens."""
+
+    outline = {
+        "chain_operation": next_operation,
+        "previous_content_length": len(previous_output),
+        "operation_description": op_def["description"]
+    }
+
+    log_trace(trace_id, {
+        "tool": "chain_analysis",
+        "input": {"previous_output": previous_output[:200] + "...", "next_operation": next_operation},
+        "outline": outline,
+        "next_prompt": next_prompt
+    })
+
+    return {
+        "trace_id": trace_id,
+        "chain_step": next_operation,
+        "outline": outline,
+        "next_prompt": next_prompt
+    }
+
+
+@mcp.tool()
+def list_available_operations() -> dict:
+    """Get all available analytical operations organized by category.
+
+    Returns:
+        Dict of operations by category with descriptions
+    """
+    categories = list_operations_by_category()
+    
+    result = {
+        "total_operations": len(ANALYTICAL_OPERATIONS),
+        "categories": {}
+    }
+    
+    for category, ops in categories.items():
+        result["categories"][category] = {
+            "operations": ops,
+            "descriptions": {
+                op: ANALYTICAL_OPERATIONS[op]["description"]
+                for op in ops
+            }
+        }
+    
+    return result
 
 
 def main():

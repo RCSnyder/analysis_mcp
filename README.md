@@ -2,32 +2,70 @@
 
 A FastMCP server for critical thinking and multi-perspective analysis of current affairs.
 
-**Uses the LLM-Orchestrator Pattern**: Tools return structured prompts for the calling LLM to execute, ensuring provider-agnostic operation and full transparency.
+**Uses the LLM-Orchestrator Pattern**: Tools return structured prompts for the calling LLM to execute, enabling **iterative complexity building** through prompt chaining.
 
-## 🧠 How It Works
+## 🧠 Core Concept: Prompt Chaining for Complexity
 
-1. **You ask the LLM** to analyze something
-2. **LLM calls MCP tool** to get a structured analysis plan
-3. **Tool returns** `{trace_id, outline, next_prompt}`
-4. **LLM executes** the `next_prompt` using its own model
-5. **Result** combines tool planning + LLM generation
+Instead of doing one analysis, **chain operations** to build increasingly sophisticated insights:
 
-This pattern means:
-- ✅ Works with any LLM provider (Claude, GPT, local models)
-- ✅ No API keys needed in the MCP server
-- ✅ Full traceability via `trace_id`
-- ✅ Composable with other MCP tools
+```
+1. deconstruct_claim("AI will replace jobs")
+   → Get structured breakdown
+   
+2. chain_analysis(previous_output, "extract_assumptions")
+   → Find hidden assumptions in your analysis
+   
+3. chain_analysis(previous_output, "identify_contradictions")
+   → Spot tensions in the argument
+   
+4. chain_analysis(previous_output, "steelman_argument")
+   → Build strongest version of the claim
+   
+5. chain_analysis(previous_output, "suggest_next_step")
+   → Get recommendation for deeper analysis
+```
+
+Each step builds on the last, creating layered, sophisticated thinking.
 
 ## Features
 
-**Cognitive Tools:**
-- `deconstruct_claim` - Plan a claim deconstruction (returns structured prompt)
-- `compare_positions` - Plan multi-perspective analysis (returns structured prompt)
-- `apply_lens` - Plan lens-based analysis through 9 analytical frameworks
-- `get_trace` - Retrieve previous analysis plans for iteration
+**Core Analytical Tools:**
+- `deconstruct_claim` - Break down claims into components
+- `compare_positions` - Multi-perspective ideological analysis
+- `apply_lens` - Analyze through 9 frameworks (historical, economic, etc.)
+- `get_trace` - Retrieve previous analysis plans
 
-**9 Analytical Lenses:**
-historical, economic, geopolitical, psychological, technological, sociocultural, philosophical, systems, media
+**🔗 Prompt Chaining Tools (NEW):**
+- `apply_operation` - Apply 15+ analytical operations to any content
+- `chain_analysis` - Chain operations on previous LLM outputs
+- `list_available_operations` - Browse all available operations
+
+**15+ Analytical Operations:**
+
+*Deconstructive:*
+- `extract_assumptions` - Find implicit/explicit assumptions
+- `identify_contradictions` - Spot logical tensions
+- `find_fallacies` - Detect rhetorical manipulation
+
+*Constructive:*
+- `steelman_argument` - Build strongest version
+- `find_analogies` - Identify relevant precedents
+- `extract_principles` - Derive universal patterns
+
+*Synthetic:*
+- `synthesize_perspectives` - Merge viewpoints
+- `elevate_abstraction` - Raise to higher concepts
+- `ground_in_specifics` - Add concrete examples
+
+*Meta-analytical:*
+- `identify_gaps` - Find missing elements
+- `check_coherence` - Verify logical consistency
+- `suggest_next_step` - Recommend next operation
+
+*Transformative:*
+- `convert_to_dialogue` - Reframe as Socratic dialogue
+- `extract_counterfactuals` - Generate what-if scenarios
+- `map_dependencies` - Chart logical dependencies
 
 ## Quick Start with Claude Desktop
 
@@ -100,62 +138,86 @@ For local development in Claude Desktop, update your config to point to the loca
 }
 ```
 
-## Usage Examples
+## 🔄 Example Workflows
 
-Once connected to Claude Desktop, you can use these tools:
-
-**Example 1: Deconstruct a claim**
+### Workflow 1: Deep Claim Analysis
 ```
-Analyze this claim: "AI will replace all human jobs within 10 years"
-```
+1. "Analyze: AI will replace all jobs in 10 years"
+   → deconstruct_claim()
+   → Get: assumptions, evidence, implications
 
-The tool returns:
-```json
-{
-  "trace_id": "deconstruct-1730830000000-abc123",
-  "outline": {
-    "claim": "AI will replace all human jobs within 10 years",
-    "analysis_sections": ["assumptions", "evidence", "implications", "hidden_premises"]
-  },
-  "next_prompt": "TASK: Deconstruct the following claim...\n\nCONTENT:\nAI will replace all human jobs within 10 years\n\nINSTRUCTIONS:\n1. List all implicit and explicit ASSUMPTIONS..."
-}
-```
+2. "Now extract the assumptions from that analysis"
+   → chain_analysis(prev, "extract_assumptions")
+   → Get: implicit assumptions revealed
 
-Claude then executes the `next_prompt` and provides the full analysis.
+3. "Find contradictions in those assumptions"
+   → chain_analysis(prev, "identify_contradictions")
+   → Get: logical tensions
 
-**Example 2: Compare perspectives**
-```
-Compare progressive vs conservative perspectives on universal basic income
+4. "Steelman the strongest version"
+   → chain_analysis(prev, "steelman_argument")
+   → Get: most defensible claim
 ```
 
-**Example 3: Apply analytical lens**
+### Workflow 2: Multi-Lens Synthesis
 ```
-Apply an economic lens to analyze: "Federal Reserve raises interest rates"
+1. apply_lens("Fed raises rates", "economic")
+   → Economic analysis
+
+2. apply_lens("Fed raises rates", "political")  
+   → Political analysis
+
+3. apply_operation(both_outputs, "synthesize_perspectives")
+   → Unified framework
+
+4. chain_analysis(synthesis, "identify_gaps")
+   → Find what's missing
 ```
 
-**Example 4: Recall previous analysis**
+### Workflow 3: Iterative Refinement
 ```
-Retrieve trace deconstruct-1730830000000-abc123
+1. compare_positions("Climate policy")
+   → Multi-perspective view
+
+2. chain_analysis(output, "elevate_abstraction")
+   → Broader systemic patterns
+
+3. chain_analysis(output, "ground_in_specifics")
+   → Concrete examples added
+
+4. chain_analysis(output, "check_coherence")
+   → Verify consistency
+
+5. chain_analysis(output, "suggest_next_step")
+   → AI recommends next operation
 ```
 
-## 🔄 LLM-Orchestrator Pattern Details
+## 💡 Why This Approach?
 
-Each tool is a **prompt compiler**, not a generator:
-
+**Traditional Analysis:** One-shot, limited depth
 ```
-User → LLM: "Analyze X"
-LLM → MCP Tool: deconstruct_claim("X")
-Tool → LLM: {trace_id, outline, next_prompt}
-LLM → LLM: executes next_prompt
-LLM → User: final analysis
+"Analyze X" → Single output → Done
 ```
 
-**Why this pattern?**
-- Server never calls external APIs (no cost, no keys)
-- Uses the calling LLM's provider & model
-- Deterministic planning + flexible generation
-- Easy to trace, log, and iterate
-- Composable with other tools
+**Chained Analysis:** Iterative, building complexity
+```
+"Analyze X" 
+→ deconstruct 
+→ extract assumptions 
+→ find contradictions 
+→ steelman argument 
+→ identify gaps
+→ synthesize
+= Deep, multi-layered understanding
+```
+
+**Benefits:**
+- ✅ **Build complexity incrementally** - Each operation adds a layer
+- ✅ **Provider-agnostic** - Works with any LLM
+- ✅ **No API keys needed** - Server never calls external LLMs
+- ✅ **Fully traceable** - Every step logged with trace_id
+- ✅ **Self-guided** - `suggest_next_step` operation recommends what to do next
+- ✅ **Composable** - Mix with other MCP tools (Wikipedia, web search, etc.)
 
 ## Available Lenses
 
